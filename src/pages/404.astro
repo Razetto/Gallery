@@ -1,0 +1,12 @@
+---
+import Base from '../layouts/Base.astro';
+
+Astro.response.status = 404;
+---
+<Base title="Not found · Image Gallery">
+  <main class="narrow">
+    <h1>Not found</h1>
+    <p class="muted">This page doesn't exist, or it's private.</p>
+    <a class="btn" href="/">Back to the gallery</a>
+  </main>
+</Base>

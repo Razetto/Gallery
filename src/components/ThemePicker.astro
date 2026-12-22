@@ -1,0 +1,28 @@
+---
+import { getTheme, THEMES } from '../lib/theme';
+
+const current = getTheme(Astro.cookies);
+---
+<div class="themes" role="group" aria-label="Color scheme">
+  {THEMES.map((theme) => (
+    <button
+      type="button"
+      class="swatch"
+      data-theme={theme}
+      aria-label={`${theme[0].toUpperCase()}${theme.slice(1)}`}
+      title={`${theme[0].toUpperCase()}${theme.slice(1)}`}
+      aria-pressed={theme === current ? 'true' : 'false'}
+    />
+  ))}
+</div>
+<script>
+  const swatches = document.querySelectorAll<HTMLButtonElement>('.swatch');
+  for (const swatch of swatches) {
+    swatch.addEventListener('click', () => {
+      const theme = swatch.dataset.theme!;
+      document.documentElement.dataset.theme = theme;
+      document.cookie = `theme=${theme}; path=/; max-age=31536000; samesite=lax`;
+      for (const other of swatches) other.setAttribute('aria-pressed', String(other === swatch));
+    });
+  }
+</script>

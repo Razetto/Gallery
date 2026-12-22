@@ -1,0 +1,94 @@
+---
+import { env } from 'cloudflare:workers';
+import ThemePicker from '../components/ThemePicker.astro';
+import Base from '../layouts/Base.astro';
+import { MIN_PASSWORD } from '../lib/auth';
+import { formatBytes } from '../lib/format';
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login');
+
+interface UserRow {
+  id: string;
+  username: string;
+  role: string;
+  created_at: number;
+  images: number;
+  folders: number;
+  bytes: number;
+}
+// Admins see every account, other users only their own.
+const { results: users } = await env.DB.prepare(
+  `SELECT u.id, u.username, u.role, u.created_at,
+     (SELECT count(*) FROM images WHERE owner_id = u.id) AS images,
+     (SELECT count(*) FROM folders WHERE owner_id = u.id) AS folders,
+     (SELECT ifnull(sum(size), 0) FROM images WHERE owner_id = u.id) AS bytes
+   FROM users u WHERE ?1 = 'admin' OR u.id = ?2 ORDER BY u.username`,
+).bind(user.role, user.id).all<UserRow>();
+const sum = (key: 'images' | 'folders' | 'bytes') => users.reduce((n, u) => n + u[key], 0);
+---
+<Base title="Admin · Image Gallery">
+  <header>
+    <div class="brand"><a href="/">Image Gallery</a><span class="current-path">Admin</span></div>
+    <div class="actions">
+      <ThemePicker />
+      <span class="pill public">{user.username} · {user.role}</span>
+      <a class="btn" href="/">Manage images</a>
+      <button type="button" id="logout">Sign out</button>
+    </div>
+  </header>
+  <main class="admin">
+    <dl class="stats">
+      <div><dt>Images</dt><dd>{sum('images')}</dd></div>
+      <div><dt>Folders</dt><dd>{sum('folders')}</dd></div>
+      <div><dt>Storage used</dt><dd>{formatBytes(sum('bytes'))}</dd></div>
+    </dl>
+
+    <section class="panel">
+      <h2>{user.role === 'admin' ? 'Users' : 'Your account'}</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Username</th><th>Role</th><th>Images</th><th>Folders</th><th>Storage</th><th>Created</th></tr></thead>
+          <tbody>
+            {users.map((u) => (
+              <tr>
+                <td>{u.username}</td><td>{u.role}</td><td>{u.images}</td><td>{u.folders}</td>
+                <td>{formatBytes(u.bytes)}</td><td>{new Date(u.created_at).toISOString().slice(0, 10)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Sign-up is disabled. Accounts are added from the command line; see the README.</p>
+    </section>
+
+    <form class="panel" id="password" method="post">
+      <h2>Change password</h2>
+      <input type="text" name="username" value={user.username} autocomplete="username" hidden />
+      <label>Current password <input name="current" type="password" autocomplete="current-password" required /></label>
+      <label>New password (at least {MIN_PASSWORD} characters)
+        <input name="next" type="password" autocomplete="new-password" minlength={MIN_PASSWORD} required />
+      </label>
+      <p class="error" role="alert"></p>
+      <button type="submit" class="primary">Change password</button>
+      <p class="muted">This signs you out on all other devices.</p>
+    </form>
+  </main>
+  <script>
+    import { api, onSubmit, toast } from '../scripts/ui';
+    document.querySelector('#logout')!.addEventListener('click', async () => {
+      try {
+        await api('/api/logout', 'POST');
+        location.href = '/';
+      } catch (error) {
+        toast((error as Error).message, 'error');
+      }
+    });
+    const form = document.querySelector<HTMLFormElement>('#password')!;
+    onSubmit(form, async (data) => {
+      await api('/api/password', 'POST', { current: data.get('current'), next: data.get('next') });
+      form.reset();
+      toast('Password changed', 'success');
+    });
+  </script>
+</Base>

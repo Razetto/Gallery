@@ -1,0 +1,31 @@
+---
+import '../styles/global.css';
+import { getTheme } from '../lib/theme';
+
+interface Props {
+  title: string;
+  image?: string;
+}
+const { title, image } = Astro.props;
+---
+<!doctype html>
+<html lang="en" data-theme={getTheme(Astro.cookies)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>{title}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {image && (
+      <>
+        <meta property="og:title" content={title} />
+        <meta property="og:image" content={image} />
+        <meta name="twitter:card" content="summary_large_image" />
+      </>
+    )}
+  </head>
+  <body>
+    <slot />
+    <div class="toasts" id="toasts" popover="manual" aria-live="polite"></div>
+  </body>
+</html>

@@ -1,0 +1,111 @@
+---
+import Base from './Base.astro';
+import ThemePicker from '../components/ThemePicker.astro';
+import { listImages } from '../lib/gallery';
+import type { FolderInfo } from '../lib/types';
+
+interface Props {
+  folders: FolderInfo[];
+  folder?: FolderInfo;
+}
+const { folders, folder } = Astro.props;
+const user = Astro.locals.user;
+const page = await listImages(user, folders, { folderId: folder?.id });
+const allCount = folder ? (await listImages(user, folders, { limit: 1 })).total : page.total;
+
+// "<" is escaped so a name cannot close the script tag.
+const state = JSON.stringify({ signedIn: !!user, folders, folderId: folder?.id ?? null, page }).replace(/</g, '\\u003c');
+---
+<Base title={folder ? `${folder.name} · Image Gallery` : 'Image Gallery'}>
+  <header>
+    <div class="brand">
+      <button type="button" id="toggle-sidebar" aria-expanded="true" aria-controls="sidebar">☰ Folders</button>
+      <a href="/">Image Gallery</a>
+      <span class="badge" id="count">{page.total}</span>
+      <span class="current-path">{folder ? folder.path : 'All folders'}</span>
+    </div>
+    <div class="actions">
+      <ThemePicker />
+      {user ? (
+        <>
+          <a class="btn" href="/admin">⚙️ Admin</a>
+          <button type="button" id="new-folder">+ Folder</button>
+          <button type="button" class="primary" id="upload">⬆ Upload</button>
+        </>
+      ) : (
+        <a class="btn" href="/login">Sign in</a>
+      )}
+      <input id="filter" type="search" placeholder="Filter by filename or folder..." aria-label="Filter images" />
+    </div>
+  </header>
+
+  <div class="layout" id="layout">
+    <aside id="sidebar">
+      <nav class="folder-list" aria-label="Folders">
+        <a class:list={['folder', { active: !folder }]} href="/" aria-current={!folder ? 'page' : undefined}>
+          <span class="folder-name">All folders</span>
+          <span class="folder-count" id="all-count">{allCount}</span>
+        </a>
+        {folders.map((f) => (
+          <a
+            class:list={['folder', { active: f.id === folder?.id }]}
+            href={`/f/${f.id}`}
+            style={`margin-left:${Math.min(f.depth, 6) * 14}px`}
+            title={f.path}
+            aria-current={f.id === folder?.id ? 'page' : undefined}
+          >
+            <span class="folder-name">{user && !f.isPublic && <span title="Private">🔒 </span>}{f.name}</span>
+            <span class="folder-count" data-count={f.id}>{f.count}</span>
+          </a>
+        ))}
+      </nav>
+    </aside>
+
+    <main>
+      {folder && (
+        <div class="folder-bar">
+          <h1>{folder.name}</h1>
+          {user && <span class:list={['pill', { public: folder.isPublic }]}>{folder.isPublic ? 'Public' : 'Private'}</span>}
+          <button type="button" id="download-folder">⬇ Download ZIP</button>
+          {folder.canManage && (
+            <>
+              <button type="button" id="edit-folder">✏️ Edit</button>
+              <button type="button" class="danger" id="delete-folder">🗑 Delete</button>
+            </>
+          )}
+        </div>
+      )}
+      <div class="grid" id="grid"></div>
+      <p class="empty" id="empty" hidden></p>
+      <div class="pager">
+        <button type="button" id="load-more" hidden>Load more</button>
+        <span id="pager-status"></span>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="lightbox" aria-labelledby="lightbox-title">
+    <div class="modal-head">
+      <div class="lightbox-info">
+        <strong id="lightbox-title"></strong>
+        <span class="muted" id="lightbox-meta"></span>
+      </div>
+      <div class="actions">
+        <button type="button" id="copy-link">Copy link</button>
+        <a class="btn" id="open-raw" target="_blank" rel="noopener">Open original</a>
+        <a class="btn" id="download-image">Download</a>
+        <button type="button" id="edit-image">Edit</button>
+        <button type="button" class="danger" id="delete-image">Delete</button>
+        <button type="button" id="close-lightbox">Close</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <button type="button" class="step" id="prev-image" aria-label="Previous image">‹</button>
+      <img id="lightbox-img" alt="" />
+      <button type="button" class="step" id="next-image" aria-label="Next image">›</button>
+    </div>
+  </dialog>
+
+  <script type="application/json" id="state" is:inline set:html={state} />
+  <script src="../scripts/gallery.ts"></script>
+</Base>

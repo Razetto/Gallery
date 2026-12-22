@@ -1,0 +1,22 @@
+---
+import ThemePicker from '../../components/ThemePicker.astro';
+import Base from '../../layouts/Base.astro';
+import { getImage } from '../../lib/gallery';
+import { extensionFor } from '../../lib/images';
+
+const image = await getImage(Astro.locals.user, Astro.params.id!);
+if (!image) return Astro.rewrite('/404');
+const { id, name, mime, width, height } = image.row;
+const raw = `/raw/${id}.${extensionFor(mime)}`;
+---
+<Base title={name} image={image.isPublic ? new URL(raw, Astro.url).href : undefined}>
+  <header>
+    <div class="brand"><a href="/">Image Gallery</a><span class="current-path">{name}</span></div>
+    <div class="actions">
+      <ThemePicker />
+      <a class="btn" href={raw}>Open original</a>
+      <a class="btn primary" href={`${raw}?download`}>Download</a>
+    </div>
+  </header>
+  <main class="viewer"><img src={raw} alt={name} width={width ?? undefined} height={height ?? undefined} /></main>
+</Base>

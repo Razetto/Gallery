@@ -1,0 +1,7 @@
+---
+import Gallery from '../layouts/Gallery.astro';
+import { listFolders } from '../lib/gallery';
+
+const folders = await listFolders(Astro.locals.user);
+---
+<Gallery folders={folders} />
